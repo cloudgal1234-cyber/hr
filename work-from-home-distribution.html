@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>התפלגות עבודה מהבית</title>
+<style>
+  :root, .viz-root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --surface-page: #f9f9f7;
+    --surface-card: #ffffff;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --gridline: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --muted-fill: #d8d7d1;
+    --muted-fill-2: #ececE8;
+    --tooltip-bg: #0b0b0b;
+    --tooltip-text: #ffffff;
+  }
+  :root[data-theme="dark"] .viz-root,
+  :root:where(:not([data-theme="light"])) .viz-root {
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --surface-page: #0d0d0d;
+      --surface-card: #222221;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --gridline: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --muted-fill: #3a3a38;
+      --muted-fill-2: #2a2a28;
+      --tooltip-bg: #ffffff;
+      --tooltip-text: #0b0b0b;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --surface-page: #0d0d0d;
+    --surface-card: #222221;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --gridline: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --muted-fill: #3a3a38;
+    --muted-fill-2: #2a2a28;
+    --tooltip-bg: #ffffff;
+    --tooltip-text: #0b0b0b;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .viz-root { background: var(--surface-page); color: var(--text-primary); min-height: 100vh; padding: 28px 20px 60px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom: 20px; }
+  h1 { font-size: 24px; margin: 0 0 6px; font-weight: 700; }
+  .subtitle { color: var(--text-secondary); font-size: 14px; margin:0; line-height:1.6; }
+  .theme-toggle {
+    border: 1px solid var(--border); background: var(--surface-card); color: var(--text-primary);
+    border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; white-space:nowrap;
+  }
+  .theme-toggle:hover { background: var(--surface-1); }
+
+  .card {
+    background: var(--surface-card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 22px; margin-bottom: 22px;
+  }
+  .card h2 { font-size: 17px; margin: 0 0 4px; font-weight: 700; }
+  .card .desc { color: var(--text-secondary); font-size: 13px; margin: 0 0 18px; line-height:1.6; }
+
+  /* Stat tiles */
+  .stat-row { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+  .stat-tile {
+    background: var(--surface-card); border:1px solid var(--border); border-radius: 14px; padding: 16px 18px;
+  }
+  .stat-tile .label { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-tile .value { font-size: 28px; font-weight: 700; }
+  .stat-tile .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Composition bar */
+  .comp-bar { display:flex; width:100%; height: 34px; border-radius: 8px; overflow:hidden; margin-bottom: 12px; }
+  .comp-seg { height:100%; position:relative; cursor:default; }
+  .comp-legend { display:flex; flex-wrap:wrap; gap: 14px 22px; }
+  .legend-item { display:flex; align-items:center; gap:7px; font-size:13px; color:var(--text-secondary); }
+  .swatch { width:11px; height:11px; border-radius:3px; flex-shrink:0; }
+
+  /* Main bar chart */
+  .chart { position:relative; }
+  .bars-row { display:flex; align-items:flex-end; gap: 18px; height: 220px; border-bottom: 1px solid var(--baseline); padding-top: 26px; position:relative; }
+  .grid-lines { position:absolute; inset: 26px 0 0 0; pointer-events:none; }
+  .grid-line { position:absolute; left:0; right:0; border-top:1px solid var(--gridline); }
+  .grid-label { position:absolute; right:100%; margin-right:8px; font-size:11px; color:var(--text-muted); transform: translateY(-50%); white-space:nowrap; }
+  .bar-col { flex:1; display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end; position:relative; }
+  .bar { width: 100%; max-width: 64px; background: var(--series-1); border-radius: 4px 4px 0 0; position:relative; transition: opacity .15s; }
+  .bar:hover { opacity: .85; }
+  .bar-value { font-size: 12.5px; font-weight:700; color: var(--text-primary); margin-bottom:4px; }
+  .bar-axis-label { margin-top:8px; font-size:12.5px; color: var(--text-secondary); font-weight:600; }
+  .bar-axis-sub { font-size:10.5px; color: var(--text-muted); }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 7px 11px;
+    border-radius: 7px; font-size: 12.5px; pointer-events:none; opacity:0; transition: opacity .1s;
+    z-index: 100; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  }
+  .tooltip.show { opacity: 1; }
+
+  /* Small multiples grid */
+  .cluster-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .cluster-grid { grid-template-columns: repeat(2, 1fr); } .stat-row { grid-template-columns: repeat(2,1fr);} }
+  @media (max-width: 560px) { .cluster-grid { grid-template-columns: 1fr; } .stat-row { grid-template-columns: 1fr;} }
+
+  .cluster-panel {
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; background: var(--surface-card);
+  }
+  .cluster-panel h3 { font-size: 14px; margin: 0 0 2px; font-weight:700; }
+  .cluster-panel .n { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+  .mini-bars { display:flex; align-items:flex-end; gap:6px; height: 90px; border-bottom:1px solid var(--baseline); }
+  .mini-col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .mini-bar { width:100%; max-width: 22px; background: var(--series-1); border-radius: 3px 3px 0 0; min-height:0; }
+  .mini-val { font-size:10px; color:var(--text-secondary); margin-bottom:2px; height:12px; }
+  .mini-label { margin-top:6px; font-size:10.5px; color:var(--text-muted); }
+  .cluster-note { font-size:11.5px; color: var(--text-muted); margin-top:8px; line-height:1.5; }
+  .empty-note { font-size:12px; color: var(--text-muted); padding: 20px 0; text-align:center; }
+
+  .tag-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+  .tag { font-size:10.5px; color: var(--text-secondary); background: var(--surface-1); border:1px solid var(--border); border-radius:6px; padding:2px 7px; }
+
+  /* Table view */
+  .table-toggle {
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+    border-radius: 8px; padding: 7px 14px; font-size: 12.5px; cursor: pointer; margin-bottom: 14px;
+  }
+  table { width:100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--gridline); }
+  th { color: var(--text-secondary); font-weight:600; font-size:11.5px; }
+  td.num { font-variant-numeric: tabular-nums; }
+  tfoot td { font-weight:700; border-top: 2px solid var(--baseline); border-bottom:none; }
+
+  footer { margin-top: 8px; color: var(--text-muted); font-size: 11.5px; line-height:1.7; }
+  footer h4 { font-size:12.5px; color:var(--text-secondary); margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>התפלגות עבודה מהבית</h1>
+      <p class="subtitle">מבוסס על קובץ המיפוי שהועלה &middot; 128 עובדים ב-8 מטות ואשכולות &middot; אשכול תת"ל 65 אינו כלול בהיעדר נתונים &middot; עודכן 19.08.2026</p>
+    </div>
+    <button class="theme-toggle" id="themeToggle">מצב כהה 🌙</button>
+  </header>
+
+  <div class="stat-row" id="statRow"></div>
+
+  <div class="card">
+    <h2>הרכב הקבוצה לפי מתכונת עבודה מהבית</h2>
+    <p class="desc">128 עובדים ב-8 מטות ואשכולות (אשכול תת"ל 65 אינו כלול בהיעדר נתונים).</p>
+    <div class="comp-bar" id="compBar"></div>
+    <div class="comp-legend" id="compLegend"></div>
+  </div>
+
+  <div class="card">
+    <h2>תצוגה כללית — התפלגות עבודה מהבית לפי ימי השבוע (כלל הקבוצה)</h2>
+    <p class="desc" id="overallDesc"></p>
+    <div class="chart">
+      <div class="bars-row" id="overallChart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>תצוגה פרטנית — לפי מטה ואשכולות</h2>
+    <p class="desc">כל פאנל מציג את התפלגות ימי העבודה מהבית באשכול / מטה בנפרד, בסולם משותף (0–40 עובדים) לצורך השוואה בין האשכולות. עובדים ללא יום קבוע (לפי הצורך / משתנה) ועובדים במשרד בלבד אינם מיוצגים בעמודות אלא בתגיות שמתחת לגרף.</p>
+    <div class="cluster-grid" id="clusterGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>נתונים בטבלה</h2>
+    <button class="table-toggle" id="tableToggle">הצג / הסתר טבלה</button>
+    <div id="tableWrap" style="display:none;"></div>
+  </div>
+
+  <footer>
+    <h4>הערות מתודולוגיות</h4>
+    <div id="methodology"></div>
+  </footer>
+
+</div>
+<div class="tooltip" id="tooltip"></div>
+</div>
+
+<script>
+const DATA = {"overallDays": {"ראשון": 7, "שני": 10, "שלישי": 50, "רביעי": 13, "חמישי": 24}, "catTotals": {"fixed_day": 64, "variable": 25, "office_only": 33, "full_remote": 6}, "totalMapped": 128, "clusters": [{"name": "מטה", "total": 19, "days": {"ראשון": 0, "שני": 1, "שלישי": 1, "רביעי": 6, "חמישי": 7}, "categories": {"fixed_day": 14, "office_only": 2, "variable": 3}}, {"name": "מטרו", "total": 42, "days": {"ראשון": 0, "שני": 1, "שלישי": 39, "רביעי": 0, "חמישי": 4}, "categories": {"variable": 1, "fixed_day": 41}}, {"name": "מרכז", "total": 17, "days": {"ראשון": 2, "שני": 3, "שלישי": 5, "רביעי": 2, "חמישי": 7}, "categories": {"fixed_day": 5, "variable": 6, "office_only": 4, "full_remote": 2}}, {"name": "קריות", "total": 13, "days": {"ראשון": 0, "שני": 1, "שלישי": 0, "רביעי": 1, "חמישי": 2}, "categories": {"fixed_day": 3, "variable": 5, "office_only": 5}}, {"name": "ב\"ש", "total": 14, "days": {"ראשון": 0, "שני": 0, "שלישי": 0, "רביעי": 0, "חמישי": 0}, "categories": {"variable": 2, "office_only": 12}}, {"name": "רכבת", "total": 8, "days": {"ראשון": 1, "שני": 0, "שלישי": 1, "רביעי": 0, "חמישי": 0}, "categories": {"office_only": 4, "variable": 3, "fixed_day": 1}}, {"name": "סטטורטוריקה", "total": 8, "days": {"ראשון": 4, "שני": 4, "שלישי": 4, "רביעי": 4, "חמישי": 4}, "categories": {"office_only": 1, "variable": 3, "full_remote": 4}}, {"name": "אילת", "total": 7, "days": {"ראשון": 0, "שני": 0, "שלישי": 0, "רביעי": 0, "חמישי": 0}, "categories": {"variable": 2, "office_only": 5}}]};
+const CAT_LABELS = {"fixed_day": "יום/ימים קבועים", "variable": "לפי הצורך / משתנה", "full_remote": "עבודה מהבית מלאה", "office_only": "מהמשרד בלבד"};
+const CAT_ORDER = ["fixed_day", "variable", "full_remote", "office_only"];
+const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי"];
+const DAY_SHORT = {"ראשון": "א׳", "שני": "ב׳", "שלישי": "ג׳", "רביעי": "ד׳", "חמישי": "ה׳"};
+const CAT_COLOR_VAR = {
+  fixed_day: 'var(--series-1)',
+  variable: 'var(--series-2)',
+  full_remote: 'var(--series-3)',
+  office_only: 'var(--muted-fill)'
+};
+
+const tooltip = document.getElementById('tooltip');
+function showTip(evt, text) {
+  tooltip.textContent = text;
+  tooltip.classList.add('show');
+  moveTip(evt);
+}
+function moveTip(evt) {
+  const pad = 14;
+  tooltip.style.left = (evt.clientX + pad) + 'px';
+  tooltip.style.top = (evt.clientY + pad) + 'px';
+}
+function hideTip() { tooltip.classList.remove('show'); }
+
+// ---------- Stat tiles ----------
+const statRow = document.getElementById('statRow');
+const withData = DATA.totalMapped;
+const wfhAny = DATA.catTotals.fixed_day + DATA.catTotals.variable + DATA.catTotals.full_remote;
+const stats = [
+  {label:'סה"כ עובדים במיפוי', value: DATA.totalMapped, sub: '8 מטות ואשכולות'},
+  {label:'עובדים מהבית (בקביעות / לפי הצורך / מלא)', value: wfhAny, sub: Math.round(wfhAny/withData*1000)/10 + '% מהעובדים'},
+  {label:'עובדים עם יום קבוע (כולל מלא)', value: DATA.catTotals.fixed_day + DATA.catTotals.full_remote, sub: Math.round((DATA.catTotals.fixed_day+DATA.catTotals.full_remote)/withData*1000)/10 + '% מהעובדים'},
+  {label:'עובדים מהמשרד בלבד', value: DATA.catTotals.office_only, sub: Math.round(DATA.catTotals.office_only/withData*1000)/10 + '% מהעובדים'},
+];
+statRow.innerHTML = stats.map(s => `
+  <div class="stat-tile">
+    <div class="label">${s.label}</div>
+    <div class="value">${s.value.toLocaleString('he-IL')}</div>
+    <div class="sub">${s.sub}</div>
+  </div>`).join('');
+
+// ---------- Composition bar ----------
+const compBar = document.getElementById('compBar');
+const compLegend = document.getElementById('compLegend');
+compBar.innerHTML = CAT_ORDER.map(cat => {
+  const n = DATA.catTotals[cat] || 0;
+  const pct = (n / DATA.totalMapped * 100);
+  if (n === 0) return '';
+  return `<div class="comp-seg" style="width:${pct}%; background:${CAT_COLOR_VAR[cat]}; border-left: 2px solid var(--surface-card);"
+    data-tip="${CAT_LABELS[cat]}: ${n} עובדים (${Math.round(pct*10)/10}%)"></div>`;
+}).join('');
+compBar.querySelectorAll('.comp-seg').forEach(el => {
+  el.addEventListener('mousemove', e => showTip(e, el.dataset.tip));
+  el.addEventListener('mouseleave', hideTip);
+});
+compLegend.innerHTML = CAT_ORDER.map(cat => {
+  const n = DATA.catTotals[cat] || 0;
+  if (n === 0) return '';
+  return `<div class="legend-item"><span class="swatch" style="background:${CAT_COLOR_VAR[cat]}"></span>${CAT_LABELS[cat]} (${n})</div>`;
+}).join('');
+
+// ---------- Overall weekday chart ----------
+const overallDesc = document.getElementById('overallDesc');
+const fixedPeople = DATA.catTotals.fixed_day + DATA.catTotals.full_remote;
+const totalInstances = DAYS.reduce((s,d)=> s + DATA.overallDays[d], 0);
+overallDesc.textContent = `מבוסס על ${fixedPeople} עובדים בעלי יום/ימים קבועים לעבודה מהבית (כולל ${DATA.catTotals.full_remote} עובדים במתכונת מהבית מלאה, הנספרים בכל חמשת הימים). עובד עם יותר מיום קבוע אחד נספר בכל אחד מהימים שלו — לכן סך המופעים (${totalInstances}) גבוה ממספר העובדים. לא כולל ${DATA.catTotals.variable} עובדים במתכונת "לפי הצורך" ללא יום קבוע, ו-${DATA.catTotals.office_only} עובדים מהמשרד בלבד.`;
+
+function buildBarChart(container, daysObj, opts) {
+  const max = opts.max || Math.max(...DAYS.map(d => daysObj[d] || 0), 1);
+  const niceMax = opts.niceMax || Math.ceil(max / 5) * 5 || 1;
+  container.innerHTML = '';
+  const gridWrap = document.createElement('div');
+  gridWrap.className = 'grid-lines';
+  const steps = opts.gridSteps || 5;
+  for (let i=0;i<=steps;i++) {
+    const v = Math.round(niceMax * i / steps);
+    const bottomPct = (i/steps*100);
+    const line = document.createElement('div');
+    line.className = 'grid-line';
+    line.style.bottom = bottomPct + '%';
+    if (opts.showGridLabels !== false) {
+      const lbl = document.createElement('div');
+      lbl.className = 'grid-label';
+      lbl.textContent = v;
+      lbl.style.bottom = bottomPct + '%';
+      line.appendChild(lbl);
+    }
+    gridWrap.appendChild(line);
+  }
+  if (opts.showGrid !== false) container.appendChild(gridWrap);
+
+  DAYS.forEach(d => {
+    const v = daysObj[d] || 0;
+    const pct = (v / niceMax * 100);
+    const col = document.createElement('div');
+    col.className = opts.mini ? 'mini-col' : 'bar-col';
+    const valEl = document.createElement('div');
+    valEl.className = opts.mini ? 'mini-val' : 'bar-value';
+    valEl.textContent = v > 0 ? v : '';
+    const bar = document.createElement('div');
+    bar.className = opts.mini ? 'mini-bar' : 'bar';
+    bar.style.height = Math.max(pct, v>0?2:0) + '%';
+    bar.dataset.tip = `${d}: ${v} ${opts.tipSuffix || 'עובדים'}`;
+    bar.addEventListener('mousemove', e => showTip(e, bar.dataset.tip));
+    bar.addEventListener('mouseleave', hideTip);
+    const lbl = document.createElement('div');
+    lbl.className = opts.mini ? 'mini-label' : 'bar-axis-label';
+    lbl.textContent = opts.mini ? DAY_SHORT[d] : d;
+    col.appendChild(valEl);
+    col.appendChild(bar);
+    col.appendChild(lbl);
+    container.appendChild(col);
+  });
+}
+
+buildBarChart(document.getElementById('overallChart'), DATA.overallDays, {max: 50, niceMax: 50, gridSteps: 5});
+
+// ---------- Cluster small multiples ----------
+const CLUSTER_SHARED_MAX = 40;
+const clusterGrid = document.getElementById('clusterGrid');
+DATA.clusters.forEach(cl => {
+  const panel = document.createElement('div');
+  panel.className = 'cluster-panel';
+  const hasAnyDay = DAYS.some(d => (cl.days[d]||0) > 0);
+
+  let bodyHtml = '';
+  if (!hasAnyDay) {
+    bodyHtml = `<div class="empty-note">אין עובדים עם יום קבוע לעבודה מהבית באשכול זה</div>`;
+  } else {
+    bodyHtml = `<div class="mini-bars" id="mini-${cl.name}"></div>`;
+  }
+
+  const tags = CAT_ORDER.filter(c => cl.categories[c]).map(c =>
+    `<span class="tag">${CAT_LABELS[c]}: ${cl.categories[c]}</span>`
+  ).join('');
+
+  panel.innerHTML = `
+    <h3>${cl.name}</h3>
+    <div class="n">${cl.total} עובדים</div>
+    ${bodyHtml}
+    <div class="tag-row">${tags}</div>
+  `;
+  clusterGrid.appendChild(panel);
+  if (hasAnyDay) {
+    const miniContainer = panel.querySelector(`#mini-${CSS.escape(cl.name)}`);
+    buildBarChart(miniContainer, cl.days, {mini:true, max: CLUSTER_SHARED_MAX, niceMax: CLUSTER_SHARED_MAX, showGrid:false});
+  }
+});
+
+// ---------- Table ----------
+const tableWrap = document.getElementById('tableWrap');
+let rowsHtml = DATA.clusters.map(cl => `
+  <tr>
+    <td>${cl.name}</td>
+    <td class="num">${cl.total}</td>
+    ${DAYS.map(d => `<td class="num">${cl.days[d]||0}</td>`).join('')}
+    <td class="num">${cl.categories.fixed_day||0}</td>
+    <td class="num">${cl.categories.variable||0}</td>
+    <td class="num">${cl.categories.full_remote||0}</td>
+    <td class="num">${cl.categories.office_only||0}</td>
+  </tr>`).join('');
+const totalsRow = `
+  <tr>
+    <td>סה"כ</td>
+    <td class="num">${DATA.totalMapped}</td>
+    ${DAYS.map(d => `<td class="num">${DATA.overallDays[d]}</td>`).join('')}
+    <td class="num">${DATA.catTotals.fixed_day}</td>
+    <td class="num">${DATA.catTotals.variable}</td>
+    <td class="num">${DATA.catTotals.full_remote}</td>
+    <td class="num">${DATA.catTotals.office_only}</td>
+  </tr>`;
+tableWrap.innerHTML = `
+  <table>
+    <thead>
+      <tr>
+        <th>מטה / אשכול</th>
+        <th>סה"כ עובדים</th>
+        ${DAYS.map(d => `<th>${d}</th>`).join('')}
+        <th>יום קבוע (עובדים)</th>
+        <th>לפי הצורך</th>
+        <th>מהבית מלא</th>
+        <th>משרד בלבד</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>${totalsRow}</tfoot>
+  </table>
+  <p style="color:var(--text-muted); font-size:11px; margin-top:8px;">עמודות ימי השבוע מציגות "מופעי יום" (עובד עם יומיים קבועים נספר בשני הימים; עובד במתכונת מהבית מלאה נספר בכל חמשת הימים) — ולכן סכומן אינו שווה בהכרח למספר העובדים בעמודת "יום קבוע".</p>
+`;
+document.getElementById('tableToggle').addEventListener('click', () => {
+  tableWrap.style.display = tableWrap.style.display === 'none' ? 'block' : 'none';
+});
+
+// ---------- Methodology ----------
+document.getElementById('methodology').innerHTML = `
+  <p>הנתונים מבוססים על קובץ "טבלת מיפוי עבודה מהבית לפי אשכולות". אשכול תת"ל 65 (15 שורות בקובץ המקור) אינו כלול בניתוח זה בהיעדר נתוני מתכונת עבודה — כל שאר הדוח, כולל הסה"כ הכללי, מבוסס על 128 העובדים ב-8 המטות והאשכולות הנותרים. לכל עובד נקבעה קטגוריה על סמך העמודות "היקף עבודה מהבית" ו"פירוט מתכונת": <b>יום/ימים קבועים</b> — צוין יום שבוע מפורש בטקסט (עובד עם שני ימים, כגון "שלישי וחמישי" או "שלישי או חמישי", נספר בשני הימים); <b>עבודה מהבית מלאה</b> — נספר בכל חמשת ימי החול (א'–ה'); <b>לפי הצורך / משתנה</b> — כולל ערכים כגון "לפי הצורך", "משתנה", "אין יום קבוע" וכן מקרים בהם צוין היקף (למשל יום אחד בשבוע) אך לא צוין יום קבוע; <b>מהמשרד בלבד</b> — היקף "ללא (משרד בלבד)".</p>
+  <p>התצוגה הכללית והפאנלים הפרטניים מציגים רק את בעלי היום/הימים הקבועים (כולל מהבית מלא); עובדי "לפי הצורך" ו"משרד בלבד" מוצגים כתגיות מספריות ליד כל אשכול אך אינם נספרים בעמודות הימים. קובץ המקור: טבלת מיפוי עבודה מהבית לפי אשכולות.xlsx.</p>
+`;
+
+// ---------- Theme toggle ----------
+const themeBtn = document.getElementById('themeToggle');
+let current = null;
+themeBtn.addEventListener('click', () => {
+  const root = document.documentElement;
+  if (current === 'dark') {
+    current = 'light'; root.setAttribute('data-theme','light'); themeBtn.textContent = 'מצב כהה 🌙';
+  } else {
+    current = 'dark'; root.setAttribute('data-theme','dark'); themeBtn.textContent = 'מצב בהיר ☀️';
+  }
+});
+</script>
+</body>
+</html>
